@@ -1,0 +1,17 @@
+#!/usr/bin/env python3
+"""Archive Protocol CLI: bin/archive demo|bench|sim
+
+Exit codes: 0 success / 2 usage-or-missing-core / 1 failure.
+Refuses (exit 2) rather than fabricating output when the simulation
+core (archive/, Slice A) is absent. See SPEC.md and bench/cli.py.
+"""
+
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+from bench.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())
