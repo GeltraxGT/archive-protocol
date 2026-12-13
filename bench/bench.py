@@ -44,6 +44,13 @@ REQUIRED_METRICS = (
     "handling_events",
 )
 
+# Per-item/per-slip detail the core returns for inspection. Retained in
+# ``sim`` output, but stripped from the benchmark's raw runs: with four
+# scenarios x five seeds x three policies it bloated results.json to
+# several MB of provenance chains, while every aggregated mean stays
+# auditable from the scalar metrics that remain.
+BULKY_RAW_KEYS = ("provenance", "final_conditions", "fulfilled_latencies")
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_ROOT / "bench" / "results.json"
 
@@ -196,9 +203,20 @@ def run_benchmark(run_scenario, scenarios=SCENARIOS, seeds=DEFAULT_SEEDS):
         document["scenarios"][scenario] = {
             "seeds": list(seeds),
             "policies": aggregate(runs),
-            "raw": runs,
+            "raw": [_strip_bulky(run) for run in runs],
         }
     return document
+
+
+def _strip_bulky(result):
+    """Copy of a run_scenario result without BULKY_RAW_KEYS per policy."""
+    stripped = dict(result)
+    stripped["policies"] = {
+        policy: {k: v for k, v in metrics.items()
+                 if k not in BULKY_RAW_KEYS}
+        for policy, metrics in result["policies"].items()
+    }
+    return stripped
 
 
 def format_summary(document):
