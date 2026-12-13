@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Archive Protocol — Reading Room Demo</title>
+<meta name="description" content="In-browser simulation of reading-room storage: request slips, archivist retrieval, restoration queue and digitisation on demand, compared with hot storage.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="loading" role="status" aria-live="polite">
+  <p class="loading-title">Archive Protocol</p>
+  <p>Loading the reading room… preparing the stacks, request slips and archivists.</p>
+</div>
+
+<header class="masthead">
+  <div>
+    <p class="kicker">Crazy Concepts · slate 8</p>
+    <h1>Archive Protocol</h1>
+    <p class="subtitle">Reading-room storage: request slips, archivist retrieval, a restoration
+    queue, handling rules, provenance chains, and digitisation on demand.</p>
+  </div>
+  <p class="sim-label"><strong>In-browser simulation</strong> mirroring the model in
+  <code>CONTRACT.md</code>. It is illustrative only — the benchmark numbers produced by the
+  Python code in this repo are authoritative. Digitisation is not preservation of the original.</p>
+</header>
+
+<main>
+  <section class="controls" aria-label="Simulation controls">
+    <div class="control-group" role="group" aria-label="Playback">
+      <button id="playBtn" type="button" aria-pressed="false">▶ Play</button>
+      <button id="stepBtn" type="button">Step one tick</button>
+      <button id="resetBtn" type="button">Reset run</button>
+      <label>Speed
+        <select id="speedSel">
+          <option value="600">Slow</option>
+          <option value="280" selected>Normal</option>
+          <option value="35">Fast</option>
+        </select>
+      </label>
+    </div>
+
+    <fieldset class="control-group">
+      <legend>Policy (same seeded demand)</legend>
+      <label><input type="radio" name="policy" value="archive" checked>
+        Archive — slips, archivists, handling rules, restoration, digitise on demand</label>
+      <label><input type="radio" name="policy" value="archive_no_digitise">
+        Archive, no digitise — ablation: every request is a physical retrieval</label>
+      <label><input type="radio" name="policy" value="hot">
+        Hot storage — near-instant, high standing cost, wear on every access, no restoration queue</label>
+    </fieldset>
+
+    <div class="control-group">
+      <label>Scenario
+        <select id="scenarioSel">
+          <option value="rare_access" selected>Rare access — Zipf-ish demand over the whole collection</option>
+          <option value="popular">Popular — demand concentrated on a few items</option>
+          <option value="bursty">Bursty — request slips arrive in clusters</option>
+          <option value="fragile_heavy">Fragile-heavy — most of the collection needs supervised handling</option>
+        </select>
+      </label>
+      <label>Seed
+        <input id="seedInput" type="number" value="42" min="1" max="999999" step="1">
+      </label>
+      <label class="check"><input id="motionChk" type="checkbox">
+        Reduce motion</label>
+    </div>
+    <p id="demandNote" class="demand-note"></p>
+  </section>
+
+  <section class="counters" aria-label="Run counters">
+    <h2>Counters <span class="hint">(status in words, not colour alone)</span></h2>
+    <dl id="counterGrid"></dl>
+    <p id="statusLine" role="status" aria-live="polite">Simulation ready. Press Play or Step.</p>
+  </section>
+
+  <div class="room">
+    <section class="panel stacks" aria-label="Archive stacks">
+      <h2>The stacks <span class="hint" id="stacksHint"></span></h2>
+      <p class="legend">Each spine is one item. Badges are words:
+        <span class="badge">fragile</span> <span class="badge">digitised</span>
+        <span class="badge">fetching</span> <span class="badge">in reading room</span>
+        <span class="badge">restoring</span> <span class="badge">queued for restoration</span>.
+        The bar under a spine is its condition; the exact percentage is in its label.</p>
+      <div id="stackGrid" class="stack-grid"></div>
+    </section>
+
+    <div class="side">
+      <section class="panel" aria-label="Request slips">
+        <h2>Request slips</h2>
+        <p class="hint" id="slipHint">Slips arrive, wait for a free archivist, and are fetched from the stacks.</p>
+        <ul id="slipList" class="slip-list"></ul>
+      </section>
+
+      <section class="panel" aria-label="Archivists">
+        <h2>Archivists</h2>
+        <div id="archivistList"></div>
+      </section>
+
+      <section class="panel" aria-label="Reading room">
+        <h2>Reading room</h2>
+        <ul id="readingList" class="plain-list"></ul>
+      </section>
+
+      <section class="panel" aria-label="Restoration queue">
+        <h2>Restoration queue</h2>
+        <p class="hint">Items below 45% condition join the queue. One restorer works it at a
+        limited rate; the backlog is reported, never hidden. Hot storage has no restoration queue.</p>
+        <div id="restorerBox"></div>
+        <ul id="restoreList" class="plain-list"></ul>
+      </section>
+
+      <section class="panel" aria-label="Provenance log">
+        <h2>Provenance chain <span class="hint">(latest handling events, append-only)</span></h2>
+        <ol id="provenanceList" class="plain-list provenance"></ol>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel notes" aria-label="How to read this demo">
+    <h2>How to read this</h2>
+    <ul>
+      <li><strong>Identical demand:</strong> switching policy replays exactly the same seeded
+      collection and request slips, so differences come from the policy, not the demand.</li>
+      <li><strong>Handling rules:</strong> fragile items (fragility ≥ 0.70) get supervised
+      handling — slower retrieval, less wear. Unsupervised handling is faster and wears condition.</li>
+      <li><strong>Digitisation on demand:</strong> the first physical retrieval of an item may
+      digitise it (extra latency and cost, once); later requests are served digitally —
+      near-instant, zero wear. Digitisation is not preservation of the original.</li>
+      <li><strong>Hot storage</strong> is near-instant with no archivist bottleneck, but pays a
+      high standing cost every tick and wears the item on every access.</li>
+      <li>Latency is measured in simulation ticks from slip arrival to the item reaching the
+      reader. Cost is in abstract cost units (standing cost + retrieval + digitisation + restoration).</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Archive Protocol — an in-browser simulation. Bench numbers from the Python model are authoritative.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
