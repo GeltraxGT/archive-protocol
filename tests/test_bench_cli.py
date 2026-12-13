@@ -124,6 +124,26 @@ class AggregationTest(unittest.TestCase):
             set(entry["policies"]), set(bench_mod.POLICIES)
         )
 
+    def test_raw_runs_strip_bulky_per_item_detail(self):
+        def bulky(scenario, seed):
+            result = stub_run_scenario(scenario, seed)
+            for metrics in result["policies"].values():
+                metrics["provenance"] = {"item-1": [{"event": "handled"}]}
+                metrics["final_conditions"] = {"item-1": 0.9}
+                metrics["fulfilled_latencies"] = [1.0, 2.0]
+            return result
+
+        document = bench_mod.run_benchmark(
+            bulky, scenarios=("popular",), seeds=(1,)
+        )
+        raw = document["scenarios"]["popular"]["raw"][0]
+        for metrics in raw["policies"].values():
+            for key in bench_mod.BULKY_RAW_KEYS:
+                self.assertNotIn(key, metrics)
+            # Scalar metrics stay, so every mean remains auditable.
+            self.assertIn("mean_latency", metrics)
+            self.assertIn("total_cost", metrics)
+
     def test_parse_seeds(self):
         self.assertEqual(bench_mod.parse_seeds("1, 2,3"), (1, 2, 3))
         with self.assertRaises(ValueError):
